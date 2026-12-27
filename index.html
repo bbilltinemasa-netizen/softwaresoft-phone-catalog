@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>softwaresoft | Phone Catalog</title>
+<style>
+:root{color-scheme:dark;--bg:#20262a;--panel:#2a3236;--line:#405047;--green:#a5c8ad;--text:#e2e7e8;--muted:#b1bcbe}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",Arial,sans-serif}
+header{padding:24px 5%;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{color:var(--green);font-size:25px;font-weight:650;letter-spacing:-1px}.small{font-size:12px;color:var(--muted);letter-spacing:.08em}
+main{max-width:1450px;margin:auto;padding:30px 5%}h1{font-size:clamp(28px,4vw,44px);margin:0 0 4px;letter-spacing:-1.5px}p{margin:0;color:var(--muted)}
+.filters{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:12px;margin:24px 0;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}input,select,button{font:inherit;border:1px solid #53635b;border-radius:7px;background:#222a2d;color:var(--text);padding:10px;width:100%;min-width:0}button{width:auto;cursor:pointer;background:#355642}button:hover{background:#426d52}input:focus,select:focus,button:focus-visible{outline:2px solid var(--green)}
+.bar{display:flex;align-items:center;justify-content:space-between;margin:14px 0;gap:10px}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px}table{border-collapse:collapse;width:100%;text-align:left}th{background:#34473c;color:var(--green);font-size:12px;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}td,th{padding:13px 16px;border-bottom:1px solid #3b4549}tbody tr{background:var(--panel);cursor:pointer}tbody tr:nth-child(even){background:#30383c}tbody tr:hover,tbody tr:focus{background:#3c5143;outline:none}
+.pager{display:flex;align-items:center;justify-content:center;gap:12px;margin:20px 0}button:disabled{opacity:.45;cursor:default}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;max-width:min(650px,90vw);width:100%;padding:24px}dialog::backdrop{background:#0009}dialog h2{color:var(--green);margin:0 0 12px}dl{display:grid;grid-template-columns:130px 1fr;gap:8px}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+footer{color:var(--muted);font-size:12px;margin:25px 0}a{color:var(--green)}
+.devices{margin:20px 0;padding:15px 18px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.devices h2{font-size:16px;margin:0 0 5px;color:var(--green)}#deviceList{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.device-card{margin-top:14px;padding:14px;background:#222b2e;border:1px solid var(--line);border-radius:8px}.device-card h3{margin:0 0 7px;color:var(--green)}.device-card dl{margin:8px 0;grid-template-columns:110px 1fr}
+.device-card dd{white-space:pre-line}
+.phone-icon{width:22px;height:28px;vertical-align:middle;margin-right:9px;color:var(--green);flex:none}
+@media(max-width:800px){.filters{grid-template-columns:1fr 1fr}header .small:last-child{display:none}td,th{padding:10px}.filters>div:first-child{grid-column:span 2}}
+</style>
+</head>
+<body>
+<header><div><div class="brand">softwaresoft</div><div class="small">INCORPORATED | SYSTEMS</div></div><div class="small">Smart Solutions, Seamless Systems.</div></header>
+<main>
+<div class="small">DEVICE DATABASE</div>
+<h1>Phone Catalog</h1>
+<p>Search phone models, chipsets and specifications.</p>
+<section class="devices"><h2>Connected USB devices</h2><p id="deviceStatus">Launch with Start Catalog.cmd for automatic Windows file-transfer detection.</p><div id="deviceList"></div><div id="deviceSpecs" aria-live="polite"></div></section>
+<div id="codeLookup" aria-live="polite"></div>
+<section class="filters" aria-label="Search filters">
+<div><label for="query">Search model or chipset</label><input id="query" type="search" placeholder="e.g. Galaxy S21, A12, Snapdragon"></div>
+<div><label for="brand">Brand</label><select id="brand"></select></div>
+<div><label for="chip">Chipset</label><select id="chip"></select></div>
+<div hidden><label for="os">Operating system</label><select id="os"></select></div>
+<div hidden><label for="network">Network</label><select id="network"></select></div>
+</section>
+<div class="bar"><span id="count" aria-live="polite"></span><button id="reset">Clear filters</button></div>
+<div class="table-wrap"><table><thead><tr><th>Brand</th><th>Model</th><th>Model code</th><th>Chipset</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="pager"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></div>
+<footer>Specifications: <a href="https://www.kaggle.com/datasets/arwinneil/gsmarena-phone-dataset" target="_blank" rel="noreferrer">GSMArena Phone Dataset</a> and <a href="https://github.com/bytecharts/device_specs_gsmarena" target="_blank" rel="noreferrer">Samsung specifications snapshot</a>. Model codes: <a href="https://github.com/bsthen/device-models" target="_blank" rel="noreferrer">Device Models</a>. Offline snapshots may be incomplete or outdated.</footer>
+</main>
+<dialog id="detail"><h2 id="detailTitle"></h2><dl id="specs"></dl><button id="close">Close</button></dialog>
+<script src="phones.js"></script>
+<script src="samsung.js"></script>
+<script src="samsung-specs.js"></script>
+<script src="verified-chips.js"></script>
+<script>
+const $=id=>document.getElementById(id), data=window.PHONES||[], size=40;
+function phoneIcon(){
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 24 32');svg.setAttribute('class','phone-icon');svg.setAttribute('aria-hidden','true');
+  const body=document.createElementNS(ns,'rect');
+  for(const [k,v] of Object.entries({x:4,y:1,width:16,height:30,rx:4,fill:'#26382e',stroke:'currentColor','stroke-width':1.6}))body.setAttribute(k,v);
+  const screen=document.createElementNS(ns,'rect');
+  for(const [k,v] of Object.entries({x:6.5,y:5,width:11,height:21,rx:1.5,fill:'#435c4b'}))screen.setAttribute(k,v);
+  const dot=document.createElementNS(ns,'circle');
+  for(const [k,v] of Object.entries({cx:12,cy:28.5,r:1,fill:'currentColor'}))dot.setAttribute(k,v);
+  svg.append(body,screen,dot);return svg;
+}
+const normalizeName=s=>String(s||'').toLowerCase().replace(/^samsung\s+/,'').replace(/\+/g,' plus ').replace(/[^a-z0-9]+/g,' ').trim();
+const samsungNames=new Map(data.filter(p=>/^samsung$/i.test(p.brand)).map(p=>[normalizeName(p.model),p]));
+for(const spec of window.SAMSUNG_SPECS||[]){
+  const key=normalizeName(spec.model), existing=samsungNames.get(key);
+  if(existing)Object.assign(existing,Object.fromEntries(Object.entries(spec).filter(([,v])=>v)));
+  else {data.push(spec);samsungNames.set(key,spec)}
+}
+const samsungCodes=new Map();
+for(const entry of window.SAMSUNG||[]){
+  const key=normalizeName(entry.name);
+  if(!key)continue;
+  let phone=samsungNames.get(key);
+  if(!phone){
+    phone={brand:'Samsung',model:entry.name,Chipset:'',OS:'',modelCodes:''};
+    data.push(phone);samsungNames.set(key,phone);
+  }
+  phone.modelCodes=[phone.modelCodes,entry.code].filter(Boolean).join(', ');
+  samsungCodes.set(entry.code.toUpperCase(),phone);
+}
+function verifiedCode(text){
+  const code=String(text||'').toUpperCase().match(/\bSM-[A-Z]\d{3}[A-Z0-9]{1,2}\b/)?.[0];
+  const record=code&&window.VERIFIED_CHIPS?.[code];
+  return record&&!record.conflict?{code,...record}:null;
+}
+function showCodeLookup(){
+  const target=$('codeLookup');target.replaceChildren();
+  const record=verifiedCode($('query').value);
+  if(!record)return;
+  const card=document.createElement('article');card.className='device-card';
+  const title=document.createElement('h3');title.textContent=record.code+' · '+record.name;
+  const chip=document.createElement('p');chip.textContent='Reference chipset: '+record.chipset;
+  const link=document.createElement('a');link.href=record.sourceUrl||'https://www.commoncriteriaportal.org/nfs/ccpfiles/files/epfiles/st_vid11342-st.pdf#page='+record.page;link.textContent='Source reference';link.target='_blank';link.rel='noreferrer';
+  card.append(title,chip,link);target.append(card);
+}
+let page=0, filtered=[];
+const clean=v=>!v||v==='nan'?'—':String(v);
+function options(id,values){const el=$(id);el.add(new Option('All '+id,'empty'));for(const v of [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b)))el.add(new Option(v,v));}
+function osFamily(v){if(/android/i.test(v))return 'Android';if(/ios|iphone os/i.test(v))return 'iOS';if(/windows/i.test(v))return 'Windows';if(/symbian/i.test(v))return 'Symbian';if(/blackberry/i.test(v))return 'BlackBerry';return v&&v!=='nan'?'Other':'Unknown'}
+function netFamily(v){if(/5g/i.test(v))return '5G';if(/lte|4g/i.test(v))return '4G';if(/hspa|umts|3g/i.test(v))return '3G';if(/gsm|2g/i.test(v))return '2G';return 'Unknown'}
+options('brand',data.map(p=>p.brand));options('chip',data.map(p=>p.Chipset));options('os',data.map(p=>osFamily(p.OS)));options('network',data.map(p=>netFamily(p.network_technology)));
+function filter(){const q=$('query').value.trim().toLowerCase().split(/\s+/).filter(Boolean);filtered=data.filter(p=>{const text=[p.brand,p.model,p.modelCodes,p.Chipset,p.CPU,p.OS,p.network_technology].join(' ').toLowerCase();return q.every(t=>text.includes(t))&&($('brand').value==='empty'||p.brand===$('brand').value)&&($('chip').value==='empty'||p.Chipset===$('chip').value)&&($('os').value==='empty'||osFamily(p.OS)===$('os').value)&&($('network').value==='empty'||netFamily(p.network_technology)===$('network').value)});page=0;render()}
+function details(p){$('detailTitle').textContent=p.brand+' '+p.model;$('specs').replaceChildren();for(const [label,key] of [['Model codes','modelCodes'],['Chipset','Chipset']]){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=clean(p[key]);$('specs').append(dt,dd)}$('detail').showModal()}
+function render(){const body=$('rows');body.replaceChildren();for(const p of filtered.slice(page*size,(page+1)*size)){const tr=document.createElement('tr');tr.tabIndex=0;for(const key of ['brand','model','modelCodes','Chipset']){const td=document.createElement('td');if(key==='model')td.append(phoneIcon());const text=document.createElement('span');text.textContent=clean(p[key]);td.append(text);tr.append(td)}tr.onclick=()=>details(p);tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();details(p)}};body.append(tr)}$('count').textContent=filtered.length.toLocaleString()+' phones found';const pages=Math.max(1,Math.ceil(filtered.length/size));$('page').textContent='Page '+(page+1)+' of '+pages;$('prev').disabled=page===0;$('next').disabled=page+1>=pages}
+for(const id of ['query','brand','chip','os','network'])$(id).addEventListener(id==='query'?'input':'change',filter);
+$('query').addEventListener('input',showCodeLookup);
+$('reset').onclick=()=>{$('query').value='';for(const id of ['brand','chip','os','network'])$(id).value='empty';filter()};
+$('prev').onclick=()=>{if(page>0){page--;render()}};$('next').onclick=()=>{if((page+1)*size<filtered.length){page++;render()}};$('close').onclick=()=>$('detail').close();filter();
+let lastDevices='';
+function showDevices(devices){
+  const signature=JSON.stringify(devices);
+  if(signature===lastDevices)return;
+  lastDevices=signature;
+  $('deviceList').replaceChildren();
+  $('deviceSpecs').replaceChildren();
+  $('deviceStatus').textContent=devices.length?'USB devices detected. Names come from the Windows Portable Devices model property.':'No USB portable devices detected. Unlock your phone and select File transfer.';
+  for(const d of devices){
+    const button=document.createElement('button');
+    const code=(d.model||'').toUpperCase().match(/\b(?:SM|GT|SCH|SGH|SHV|SHW|SC|SPH)-[A-Z0-9]+/)?.[0];
+    const match=code?samsungCodes.get(code):null;
+    const verified=verifiedCode(d.model);
+    const exact=match||samsungNames.get(normalizeName(d.model))||data.find(p=>normalizeName(p.brand+' '+p.model)===normalizeName(d.model))||(verified?{brand:'Samsung',model:verified.name}:null);
+    const card=document.createElement('article');card.className='device-card';
+    const heading=document.createElement('h3');heading.append(phoneIcon());const name=document.createElement('span');name.textContent=exact?exact.brand+' '+exact.model:(d.model||d.name);heading.append(name);
+    card.append(heading);
+    if(exact){
+      const dl=document.createElement('dl');
+      for(const [label,key] of [['Model code','modelCodes'],['Chipset','Chipset']]){
+        const dt=document.createElement('dt'),dd=document.createElement('dd');
+        dt.textContent=label==='Chipset'&&!verified?'Catalog chipsets':label;
+        dd.textContent=label==='Chipset'&&verified?verified.chipset:label==='Model code'&&code?code:clean(exact[key]);dl.append(dt,dd);
+      }
+      card.append(dl);
+      const note=document.createElement('p');note.textContent=verified?'Chipset matched to '+verified.code+' using a reference record. Other specifications may vary.':'Chipset unverified for this exact variant. Catalog chipsets may include regional alternatives.';card.append(note);
+      if(verified){const source=document.createElement('a');source.href=verified.sourceUrl||'https://www.commoncriteriaportal.org/nfs/ccpfiles/files/epfiles/st_vid11342-st.pdf#page='+verified.page;source.textContent='Chipset source';source.target='_blank';source.rel='noreferrer';card.append(source)}
+    }else{
+      const note=document.createElement('p');
+      note.textContent='No exact catalog match. Enter the model code printed in About phone to search available specifications.';
+      card.append(note);
+    }
+    $('deviceSpecs').append(card);
+    button.textContent=match?'Samsung '+match.model+' · '+code:d.name;
+    button.disabled=!d.model;
+    button.title=[d.manufacturer,d.hardwareId,'Source: WPD device model'].filter(Boolean).join(' · ');
+    button.onclick=()=>{$('query').value=match?code:d.model;for(const id of ['brand','chip','os','network'])$(id).value='empty';filter()};
+    $('deviceList').append(button);
+  }
+}
+window.showDevices=showDevices;
+function refreshDevices(){
+  const script=document.createElement('script');
+  script.src='devices.js?t='+Date.now();
+  script.onload=()=>script.remove();
+  script.onerror=()=>script.remove();
+  document.head.append(script);
+}
+if(location.protocol==='file:'){
+  refreshDevices();setInterval(refreshDevices,5000);
+}else{
+  $('deviceStatus').textContent='Online catalog. USB detection is available in the Windows desktop version.';
+}
+</script>
+</body>
+</html>

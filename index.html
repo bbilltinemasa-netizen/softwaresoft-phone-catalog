@@ -41,13 +41,14 @@ footer{color:var(--muted);font-size:12px;margin:25px 0}a{color:var(--green)}
 <div class="bar"><span id="count" aria-live="polite"></span><button id="reset">Clear filters</button></div>
 <div class="table-wrap"><table><thead><tr><th>Brand</th><th>Model</th><th>Model code</th><th>Chipset</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div class="pager"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></div>
-<footer>Specifications: <a href="https://www.kaggle.com/datasets/arwinneil/gsmarena-phone-dataset" target="_blank" rel="noreferrer">GSMArena Phone Dataset</a> and <a href="https://github.com/bytecharts/device_specs_gsmarena" target="_blank" rel="noreferrer">Samsung specifications snapshot</a>. Model codes: <a href="https://github.com/bsthen/device-models" target="_blank" rel="noreferrer">Device Models</a>. Offline snapshots may be incomplete or outdated.</footer>
+<footer>Specifications: <a href="https://www.kaggle.com/datasets/arwinneil/gsmarena-phone-dataset" target="_blank" rel="noreferrer">GSMArena Phone Dataset</a> and <a href="https://github.com/bytecharts/device_specs_gsmarena" target="_blank" rel="noreferrer">Samsung specifications snapshot</a>. Model codes: <a href="https://github.com/bsthen/device-models" target="_blank" rel="noreferrer">Device Models</a>.  Android variants: <a href="https://github.com/unitycoder/AndroidDeviceList" target="_blank" rel="noreferrer">Android Device List</a> and <a href="https://storage.googleapis.com/play_public/supported_devices.html" target="_blank" rel="noreferrer">Google Play supported devices</a>. Snapshots may be incomplete or outdated. Chipsets can vary by model code.</footer>
 </main>
 <dialog id="detail"><h2 id="detailTitle"></h2><dl id="specs"></dl><button id="close">Close</button></dialog>
 <script src="phones.js"></script>
 <script src="samsung.js"></script>
 <script src="samsung-specs.js"></script>
 <script src="verified-chips.js"></script>
+<script src="android-variants.js"></script>
 <script>
 const $=id=>document.getElementById(id), data=window.PHONES||[], size=40;
 function phoneIcon(){
@@ -80,6 +81,32 @@ for(const entry of window.SAMSUNG||[]){
   phone.modelCodes=[phone.modelCodes,entry.code].filter(Boolean).join(', ');
   samsungCodes.set(entry.code.toUpperCase(),phone);
 }
+
+// Android model-code and chipset records are kept by variant.
+const variantNorm=s=>String(s||'').toLowerCase().replace(/\+/g,' plus ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const variantKey=(brand,model)=>{
+  const b=variantNorm(brand);let m=variantNorm(model);
+  if(m.startsWith(b+' '))m=m.slice(b.length+1);
+  return b+'|'+m;
+};
+const variantIndex=new Map(), brandNames=new Map(data.map(p=>[variantNorm(p.brand),p.brand]));
+for(const p of data){
+  const k=variantKey(p.brand,p.model);
+  if(!variantIndex.has(k))variantIndex.set(k,[]);
+  variantIndex.get(k).push(p);
+}
+for(const v of window.ANDROID_VARIANTS||[]){
+  const brand=brandNames.get(variantNorm(v.brand))||v.brand;
+  const k=variantKey(brand,v.model), candidates=variantIndex.get(k)||[];
+  const same=candidates.find(p=>variantNorm(p.Chipset)===variantNorm(v.Chipset));
+  if(same){
+    same.modelCodes=[...new Set([...(same.modelCodes||'').split(', '),...v.modelCodes.split(', ')].filter(Boolean))].join(', ');
+  }else{
+    const p={...v,brand};data.push(p);
+    candidates.push(p);variantIndex.set(k,candidates);
+  }
+}
+
 function verifiedCode(text){
   const code=String(text||'').toUpperCase().match(/\bSM-[A-Z]\d{3}[A-Z0-9]{1,2}\b/)?.[0];
   const record=code&&window.VERIFIED_CHIPS?.[code];
@@ -103,7 +130,7 @@ function netFamily(v){if(/5g/i.test(v))return '5G';if(/lte|4g/i.test(v))return '
 options('brand',data.map(p=>p.brand));options('chip',data.map(p=>p.Chipset));options('os',data.map(p=>osFamily(p.OS)));options('network',data.map(p=>netFamily(p.network_technology)));
 function filter(){const q=$('query').value.trim().toLowerCase().split(/\s+/).filter(Boolean);filtered=data.filter(p=>{const text=[p.brand,p.model,p.modelCodes,p.Chipset,p.CPU,p.OS,p.network_technology].join(' ').toLowerCase();return q.every(t=>text.includes(t))&&($('brand').value==='empty'||p.brand===$('brand').value)&&($('chip').value==='empty'||p.Chipset===$('chip').value)&&($('os').value==='empty'||osFamily(p.OS)===$('os').value)&&($('network').value==='empty'||netFamily(p.network_technology)===$('network').value)});page=0;render()}
 function details(p){$('detailTitle').textContent=p.brand+' '+p.model;$('specs').replaceChildren();for(const [label,key] of [['Model codes','modelCodes'],['Chipset','Chipset']]){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=clean(p[key]);$('specs').append(dt,dd)}$('detail').showModal()}
-function render(){const body=$('rows');body.replaceChildren();for(const p of filtered.slice(page*size,(page+1)*size)){const tr=document.createElement('tr');tr.tabIndex=0;for(const key of ['brand','model','modelCodes','Chipset']){const td=document.createElement('td');if(key==='model')td.append(phoneIcon());const text=document.createElement('span');text.textContent=clean(p[key]);td.append(text);tr.append(td)}tr.onclick=()=>details(p);tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();details(p)}};body.append(tr)}$('count').textContent=filtered.length.toLocaleString()+' phones found';const pages=Math.max(1,Math.ceil(filtered.length/size));$('page').textContent='Page '+(page+1)+' of '+pages;$('prev').disabled=page===0;$('next').disabled=page+1>=pages}
+function render(){const body=$('rows');body.replaceChildren();for(const p of filtered.slice(page*size,(page+1)*size)){const tr=document.createElement('tr');tr.tabIndex=0;for(const key of ['brand','model','modelCodes','Chipset']){const td=document.createElement('td');if(key==='model')td.append(phoneIcon());const text=document.createElement('span');text.textContent=clean(p[key]);td.append(text);tr.append(td)}tr.onclick=()=>details(p);tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();details(p)}};body.append(tr)}$('count').textContent=filtered.length.toLocaleString()+(filtered.length===1?' phone found':' phones found');const pages=Math.max(1,Math.ceil(filtered.length/size));$('page').textContent='Page '+(page+1)+' of '+pages;$('prev').disabled=page===0;$('next').disabled=page+1>=pages}
 for(const id of ['query','brand','chip','os','network'])$(id).addEventListener(id==='query'?'input':'change',filter);
 $('query').addEventListener('input',showCodeLookup);
 $('reset').onclick=()=>{$('query').value='';for(const id of ['brand','chip','os','network'])$(id).value='empty';filter()};
